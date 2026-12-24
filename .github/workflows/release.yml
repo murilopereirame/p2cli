@@ -1,0 +1,61 @@
+# Build the binaries and attach them to a published GitHub release. The tag
+# must be v<version in Cargo.toml>; the "Bump version" workflow makes it.
+# Started by hand, it only builds (the binaries are workflow artifacts).
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Static binaries: they run on any Linux, whatever its libc.
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, name: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: linux-aarch64 }
+          - { os: macos-15, target: aarch64-apple-darwin, name: macos-aarch64 }
+          - { os: macos-15, target: x86_64-apple-darwin, name: macos-x86_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      NAME: p2cli-${{ matrix.name }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag
+        if: github.event_name == 'release'
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          if [ "$TAG" != "v$v" ]; then
+            echo "::error::release tag $TAG does not match Cargo.toml (expected v$v)"
+            exit 1
+          fi
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+      - name: Install musl
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add "$TARGET"
+      - run: scripts/fetch_deps.sh
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Package
+        run: |
+          mkdir -p "dist/$NAME"
+          cp "target/$TARGET/release/p2cli" README.md LICENSE THIRD_PARTY.md "dist/$NAME/"
+          tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.NAME }}
+          path: dist/*.tar.gz
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$TAG" "dist/$NAME.tar.gz" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

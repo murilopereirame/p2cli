@@ -1,0 +1,48 @@
+# Bump the version on main, by hand (Actions tab -> "Bump version" -> Run
+# workflow). It commits Cargo.toml and Cargo.lock to main and tags the commit
+# v<version>. It builds nothing: publish a release from the tag to get the
+# binaries (release.yml).
+name: Bump version
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch (0.1.0 -> 0.1.1), minor (0.2.0) or major (1.0.0)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: "Or set this exact version (X.Y.Z); overrides bump"
+        required: false
+        default: ""
+
+concurrency:
+  group: bump-version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Bump, commit to main and tag
+        run: |
+          new=$(scripts/bump_version.sh "${INPUT_VERSION:-$INPUT_BUMP}")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$new" >/dev/null; then
+            echo "::error::tag v$new already exists"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Bump version to $new"
+          git tag -a "v$new" -m "p2cli $new"
+          git push --atomic origin HEAD:main "refs/tags/v$new"
+          echo "Tagged \`v$new\`" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_VERSION: ${{ inputs.version }}
