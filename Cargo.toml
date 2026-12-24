@@ -1,0 +1,24 @@
+[package]
+name = "p2cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Command-line downloader for peer-to-file servers"
+repository = "https://github.com/murilopereirame/p2cli"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive", "wrap_help"] }
+console = "0.16"
+indicatif = "0.18"
+serde = { version = "1", features = ["derive"] }
+signal-hook = "0.3"
+toml = "1"
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
