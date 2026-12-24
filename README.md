@@ -67,7 +67,7 @@ file. A flag wins over the environment, which wins over the file.
 
 | Config file | Flag | Environment | Meaning |
 |---|---|---|---|
-| `url` | `-u`, `--url` | `P2F_URL` | Server address, `http://` or `https://`. |
+| `url` | `-u`, `--url` | `P2F_URL` | Server address, `http://` or `https://`. An IPv6 address goes in brackets: `http://[2001:db8::1]:8000`. |
 | `token` | `-t`, `--token` | `P2F_TOKEN` | API token. Other users of the machine can see flags, so prefer the other two. |
 | `dest` | `-d`, `--dest` | `P2F_DEST` | Folder to save into. Default: the current folder. |
 | `ca` | `--ca` | `P2F_CA` | PEM file to trust instead of the built-in CA list (private CA, self-signed). |
@@ -97,7 +97,6 @@ settings, 130 stopped.
 
 - It uses the server's default mount; p2f-lib cannot select another one yet.
 - Downloads only, no uploads.
-- IPv4 only, as p2f-lib.
 
 ## Development
 
