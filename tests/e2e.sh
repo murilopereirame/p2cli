@@ -133,5 +133,15 @@ sleep 1; kill -TERM $PID; wait $PID; RC=$?
 check "SIGTERM stops cleanly" [ "$RC" = 130 -a -n "$(grep 'again to continue' "$T/err")" ]
 stop_server
 
+if python3 -I -c 'import socket; socket.socket(socket.AF_INET6).bind(("::1", 0))' 2>/dev/null; then
+  env LISTEN=::1 node "$MOCK" "$T/root" $PORT $TOKEN >/dev/null 2>&1 & SRV=$!
+  sleep 1
+  p2 get small.bin -u "http://[::1]:$PORT" -d "$T/d10"
+  check "IPv6 address in the URL" same "$T/root/small.bin" "$T/d10/small.bin"
+  stop_server
+else
+  echo "SKIP  IPv6: this machine has none"
+fi
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
