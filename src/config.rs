@@ -12,6 +12,8 @@ use serde::Deserialize;
 
 pub const DEFAULT_RETRIES: u32 = 8;
 pub const DEFAULT_RETRY_EXPIRE: u64 = 600;
+pub const DEFAULT_CONNECTIONS: u32 = 4;
+pub const MAX_CONNECTIONS: u32 = 16;
 pub const SYSTEM_CONFIG: &str = "/etc/p2cli/config.toml";
 
 /// Every setting is optional here; both the config file and the command line
@@ -26,6 +28,7 @@ pub struct Partial {
     pub dns: Option<String>,
     pub retries: Option<u32>,
     pub retry_expire: Option<u64>,
+    pub connections: Option<u32>,
 }
 
 /// Where a value came from, for `p2cli config`.
@@ -64,6 +67,7 @@ pub struct Settings {
     pub dns: Option<Setting<String>>,
     pub retries: Setting<u32>,
     pub retry_expire: Setting<u64>,
+    pub connections: Setting<u32>,
 }
 
 impl Settings {
@@ -75,7 +79,14 @@ impl Settings {
             Some(path) => read_file(path)?,
             None => Partial::default(),
         };
-        Ok(merge(file, flags, from_env(&var)?, from_file))
+        let settings = merge(file, flags, from_env(&var)?, from_file);
+        if !(1..=MAX_CONNECTIONS).contains(&settings.connections.value) {
+            return Err(format!(
+                "connections must be 1 to {MAX_CONNECTIONS}, got {} ({})",
+                settings.connections.value, settings.connections.source
+            ));
+        }
+        Ok(settings)
     }
 
     pub fn require_url(&self) -> Result<&str, String> {
@@ -117,6 +128,7 @@ fn merge(file: Option<PathBuf>, flags: Partial, env: Partial, conf: Partial) -> 
         dns: pick(flags.dns, env.dns, conf.dns),
         retries: or(pick(flags.retries, env.retries, conf.retries), DEFAULT_RETRIES),
         retry_expire: or(pick(flags.retry_expire, env.retry_expire, conf.retry_expire), DEFAULT_RETRY_EXPIRE),
+        connections: or(pick(flags.connections, env.connections, conf.connections), DEFAULT_CONNECTIONS),
     }
 }
 
@@ -132,6 +144,7 @@ fn from_env(var: &dyn Fn(&str) -> Option<String>) -> Result<Partial, String> {
         dns: var("P2F_DNS"),
         retries: number("P2F_RETRIES", var("P2F_RETRIES"))?,
         retry_expire: number("P2F_RETRY_EXPIRE", var("P2F_RETRY_EXPIRE"))?,
+        connections: number("P2F_CONNECTIONS", var("P2F_CONNECTIONS"))?,
     })
 }
 
@@ -233,7 +246,9 @@ fn render(new: &NewFile) -> String {
          {dns}\n\
          # Give up when a file fails more than this many times within retry_expire seconds.\n\
          # retries = {DEFAULT_RETRIES}\n\
-         # retry_expire = {DEFAULT_RETRY_EXPIRE}\n",
+         # retry_expire = {DEFAULT_RETRY_EXPIRE}\n\
+         # Fetch one file over this many connections at the same time (1 to {MAX_CONNECTIONS}).\n\
+         # connections = {DEFAULT_CONNECTIONS}\n",
         quote(new.url),
         quote(new.token),
         quote(new.dest),

@@ -74,6 +74,7 @@ file. A flag wins over the environment, which wins over the file.
 | `dns` | `--dns` | `P2F_DNS` | DNS server to use instead of the system's. |
 | `retries` | `--retries` | `P2F_RETRIES` | Failed retries before a file is given up. Default 8. |
 | `retry_expire` | `--retry-expire` | `P2F_RETRY_EXPIRE` | Seconds until a failure stops counting; 0 for never. Default 600. |
+| `connections` | `--connections` | `P2F_CONNECTIONS` | Connections that fetch one file at the same time, 1 to 16. Default 4. More can be faster on a long path. |
 
 ```toml
 # ~/.config/p2cli/config.toml
@@ -95,7 +96,8 @@ settings, 130 stopped.
 
 ## Limits
 
-- It uses the server's default mount; p2f-lib cannot select another one yet.
+- A path is in the default mount of the server. For another one put its name in
+  front: `mount://Movies/2024`.
 - Downloads only, no uploads.
 
 ## Development

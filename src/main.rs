@@ -111,6 +111,9 @@ struct GetArgs {
     /// Seconds until a failed try stops counting, 0 for never [default: 600]
     #[arg(long, value_name = "SECONDS")]
     retry_expire: Option<u64>,
+    /// Connections that fetch one file at the same time, 1 to 16 [default: 4]
+    #[arg(long, value_name = "N")]
+    connections: Option<u32>,
     /// Reconnect when the server sends nothing for this many seconds
     #[arg(long, value_name = "SECONDS", default_value_t = 60, value_parser = clap::value_parser!(u32).range(1..=86400))]
     idle_timeout: u32,
@@ -180,6 +183,7 @@ fn run(cli: Cli) -> Result<ExitCode, Failure> {
             flags.dest = args.dest.clone();
             flags.retries = args.retries;
             flags.retry_expire = args.retry_expire;
+            flags.connections = args.connections;
             get(&Settings::load(config, flags).map_err(usage)?, &args)
         }
     }
@@ -231,6 +235,7 @@ fn get(settings: &Settings, args: &GetArgs) -> Result<ExitCode, Failure> {
             verify: !args.no_verify,
             repair: !args.no_repair,
             idle_timeout_ms: args.idle_timeout as i32 * 1000,
+            connections: settings.connections.value,
         },
         retries: settings.retries.value,
         retry_window: settings.retry_window(),
@@ -310,6 +315,7 @@ fn show_config(s: &Settings) {
     row("dns", s.dns.as_ref().and_then(|v| text(v, String::clone)));
     row("retries", text(&s.retries, u32::to_string));
     row("retry_expire", text(&s.retry_expire, u64::to_string));
+    row("connections", text(&s.connections, u32::to_string));
     println!("  {}", style(format!("p2f-lib {}", client::library_version())).dim());
 }
 
