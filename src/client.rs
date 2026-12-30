@@ -46,6 +46,7 @@ mod ffi {
         pub idle_timeout_ms: c_int,
         pub prepare_timeout_ms: c_int,
         pub no_repair: c_int,
+        pub connections: c_int,
     }
 
     unsafe extern "C" {
@@ -167,6 +168,8 @@ pub struct DownloadOptions {
     pub repair: bool,
     /// Drop a stream that sends nothing for this long.
     pub idle_timeout_ms: i32,
+    /// How many fetch one file at the same time.
+    pub connections: u32,
 }
 
 pub struct Client {
@@ -242,6 +245,7 @@ impl Client {
             idle_timeout_ms: options.idle_timeout_ms,
             prepare_timeout_ms: 0,
             no_repair: (!options.repair).into(),
+            connections: options.connections as c_int,
         };
         // SAFETY: every pointer outlives the call, and the library calls
         // on_progress only during it, on this thread.

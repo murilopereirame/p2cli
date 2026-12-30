@@ -116,15 +116,28 @@ check "--quiet prints nothing" [ "$RC" = 0 -a ! -s "$T/err" -a ! -s "$T/out" ]
 stop_server
 
 start_server CUT_AFTER=3333339
-p2 get "$EP" -d "$T/d7"
+p2 get "$EP" -d "$T/d7" --connections 1
 check "reconnects after a lost connection" [ "$RC" = 0 -a -n "$(grep 'retry 1/8' "$T/err")" ]
 check "the file is right after it" same "$T/root/$EP" "$T/d7/ep 01 ção.mkv"
 stop_server
 
 start_server CUT_AFTER=3333339
-p2 get Show -d "$T/d8" --retries 0
+p2 get Show -d "$T/d8" --retries 0 --connections 1
 check "one failed file does not stop the others" \
   [ "$RC" = 1 -a -n "$(grep '1 of 3 files failed' "$T/err")" -a -e "$T/d8/Show/small.bin" ]
+stop_server
+
+start_server CUT_EVERY=700000
+p2 get "$EP" -d "$T/d7b"
+check "with several connections a lost one is no failure" [ "$RC" = 0 -a -z "$(grep retry "$T/err")" ]
+check "the file is right after it" same "$T/root/$EP" "$T/d7b/ep 01 ção.mkv"
+stop_server
+
+start_server PEAK_LOG="$T/peak"
+p2 get "$EP" -d "$T/d7c" --connections 3
+check "--connections" [ "$RC" = 0 -a "$(cat "$T/peak")" = 3 ]
+p2 get "$EP" -d "$T/d7c" --connections 17
+check "too many connections are refused" [ "$RC" = 2 -a -n "$(grep '1 to 16' "$T/err")" ]
 stop_server
 
 start_server PREPARE_MS=60000
